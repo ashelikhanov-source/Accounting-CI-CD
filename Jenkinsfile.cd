@@ -1,0 +1,59 @@
+pipeline {
+    agent none
+    options {
+        skipDefaultCheckout()
+        disableConcurrentBuilds()
+        disableResume()
+        disableRestartFromStage()
+    }
+    parameters {
+        string(name: 'RELEASE_ID', defaultValue: '', description: 'Build number of the 1c-ci job')
+        string(name: 'EXPECTED_BASELINE', defaultValue: '', description: 'Current release ID on PREPROD and PROD')
+    }
+    stages {
+        stage('PREPROD') {
+            agent { label 'windows-1c-preprod' }
+            options { timeout(time: 120, unit: 'MINUTES') }
+            steps {
+                script {
+                    if (!(params.RELEASE_ID ==~ /[1-9][0-9]*/) || !params.EXPECTED_BASELINE?.trim()) {
+                        error('Set RELEASE_ID and EXPECTED_BASELINE.')
+                    }
+                }
+                deleteDir()
+                checkout scm
+                copyArtifacts projectName: '1c-ci', selector: specific(params.RELEASE_ID),
+                    filter: 'out/package/App.cf,out/package/AppExtension.cfe,out/package/manifest.json'
+                stash name: 'rehearsed-release', includes: 'scripts/**,config/**,out/package/**'
+                lock(resource: '1c-preprod-db') {
+                    withCredentials([usernamePassword(credentialsId: '1c-preprod-admin',
+                        usernameVariable: 'VRUNNER_DBUSER', passwordVariable: 'VRUNNER_DBPWD')]) {
+                        pwsh encoding: 'UTF-8', script: './scripts/Deploy-Release.ps1 -Environment PREPROD -ExpectedBaseline $env:EXPECTED_BASELINE -CiBuild $env:RELEASE_ID'
+                    }
+                }
+            }
+        }
+        stage('Approve PROD') {
+            options { timeout(time: 24, unit: 'HOURS') }
+            steps {
+                input message: "Deploy 1c-ci #${params.RELEASE_ID} to PROD from baseline ${params.EXPECTED_BASELINE}?",
+                    ok: 'Deploy to PROD', submitter: '1c-release-approvers'
+            }
+        }
+        stage('PROD') {
+            agent { label 'windows-1c-prod' }
+            options { timeout(time: 120, unit: 'MINUTES') }
+            steps {
+                deleteDir()
+                unstash 'rehearsed-release'
+                lock(resource: '1c-prod-db') {
+                    withCredentials([usernamePassword(credentialsId: '1c-prod-admin',
+                        usernameVariable: 'VRUNNER_DBUSER', passwordVariable: 'VRUNNER_DBPWD')]) {
+                        pwsh encoding: 'UTF-8', script: './scripts/Deploy-Release.ps1 -Environment PROD -ExpectedBaseline $env:EXPECTED_BASELINE -CiBuild $env:RELEASE_ID'
+                    }
+                }
+            }
+        }
+    }
+}
+

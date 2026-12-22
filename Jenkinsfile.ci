@@ -1,0 +1,62 @@
+pipeline {
+    agent { label 'windows-1c-accounting-ci' }
+    options {
+        skipDefaultCheckout()
+        disableConcurrentBuilds()
+        timeout(time: 120, unit: 'MINUTES')
+        copyArtifactPermission('1c-cd')
+    }
+    parameters {
+        string(name: 'REPO_REVISION', defaultValue: '', description: '1C configuration storage revision')
+        string(name: 'EXTENSION_REVISION', defaultValue: '', description: 'Extension storage revision exported to CFE')
+    }
+    stages {
+        stage('Checkout') {
+            steps {
+                deleteDir()
+                checkout scm
+            }
+        }
+        stage('Export revision') {
+            steps {
+                withCredentials([usernamePassword(credentialsId: '1c-storage-reader',
+                    usernameVariable: 'VRUNNER_STORAGE_USER', passwordVariable: 'VRUNNER_STORAGE_PWD')]) {
+                    pwsh encoding: 'UTF-8', script: './scripts/Export-Configuration.ps1 -Revision $env:REPO_REVISION -ExtensionRevision $env:EXTENSION_REVISION -GitCommit $env:GIT_COMMIT -BuildNumber $env:BUILD_NUMBER'
+                }
+            }
+        }
+        stage('Restore, apply and test') {
+            steps {
+                script {
+                    lock(resource: '1c-dev-accounting-release') {
+                        try {
+                            withCredentials([usernamePassword(credentialsId: '1c-ci-admin',
+                                usernameVariable: 'VRUNNER_DBUSER', passwordVariable: 'VRUNNER_DBPWD')]) {
+                                pwsh encoding: 'UTF-8', script: './scripts/Prepare-CI.ps1'
+                            }
+                            withCredentials([usernamePassword(credentialsId: '1c-ci-test-manager',
+                                usernameVariable: 'VRUNNER_DBUSER', passwordVariable: 'VRUNNER_DBPWD')]) {
+                                pwsh encoding: 'UTF-8', script: './scripts/Test-Vanessa.ps1 -Suite smoke'
+                                pwsh encoding: 'UTF-8', script: './scripts/Test-Vanessa.ps1 -Suite regression'
+                            }
+                        } finally {
+                            junit testResults: 'out/junit/**/*.xml', allowEmptyResults: true
+                        }
+                    }
+                }
+            }
+        }
+        stage('Publish release candidate') {
+            steps {
+                script {
+                    if (currentBuild.currentResult != 'SUCCESS') {
+                        error('Release candidate requires a successful CI result.')
+                    }
+                }
+                archiveArtifacts artifacts: 'out/package/App.cf,out/package/AppExtension.cfe,out/package/manifest.json',
+                    onlyIfSuccessful: true, fingerprint: true
+            }
+        }
+    }
+}
+
