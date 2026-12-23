@@ -14,7 +14,14 @@ pipeline {
         stage('Checkout') {
             steps {
                 deleteDir()
-                checkout scm
+                script {
+                    def checkoutInfo = checkout scm
+                    def gitCommit = checkoutInfo['GIT_COMMIT']
+                    if (!(gitCommit ==~ /(?:[0-9a-f]{40}|[0-9a-f]{64})/)) {
+                        error('Git checkout did not return a valid GIT_COMMIT. Check that the job uses Git SCM.')
+                    }
+                    env.GIT_COMMIT = gitCommit
+                }
             }
         }
         stage('Export revision') {
