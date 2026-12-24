@@ -23,7 +23,7 @@ if ((Get-Item -LiteralPath $cf).Length -eq 0) { throw 'App.cf is empty.' }
 $cfe = Join-Path $Package 'AppExtension.cfe'
 if (Test-Path -LiteralPath $cfe) { throw 'Use an empty package directory.' }
 Invoke-VRunner -Arguments @(
-    'repo', 'save-cfe',
+    'repo', 'save-cf',
     '--storage-name', $Config.extensionStorage,
     '--storage-ver', $ExtensionRevision,
     '--extension', $Config.extensionName,
