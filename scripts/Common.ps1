@@ -4,6 +4,16 @@ $Root = Split-Path -Parent $PSScriptRoot
 $Config = Get-Content -Raw -LiteralPath (Join-Path $Root 'config/Environments.json') | ConvertFrom-Json
 $Package = Join-Path $Root 'out/package'
 
+function Invoke-VRunner([string[]] $Arguments) {
+    $PSNativeCommandUseErrorActionPreference = $false
+    $output = & vrunner @Arguments 2>&1
+    $output | ForEach-Object { Write-Host $_ }
+    if ($LASTEXITCODE -ne 0) {
+        throw "VRunner failed: $($Arguments -join ' '), exit $LASTEXITCODE.`nOutput: $($output -join "`n")"
+    }
+    return $output
+}
+
 function Assert-Toolchain {
     if ($Config.runnerVersion -notmatch '^3\.\d+\.\d+$' -or
         $Config.platformVersion -notmatch '^8\.3\.\d+\.\d+$') {
@@ -16,17 +26,6 @@ function Assert-Toolchain {
     $env:VRUNNER_V8VERSION = $Config.platformVersion
 }
 
-function Assert-Toolchain {
-    if ($Config.runnerVersion -notmatch '^3\.\d+\.\d+$' -or
-        $Config.platformVersion -notmatch '^8\.3\.\d+\.\d+$') {
-        throw 'Pin VRunner 3 and the full 1C platform version in Environments.json.'
-    }
-    $version = Invoke-VRunner -Arguments @('--version') | Out-String
-    if ($version -notmatch "(?<![\d.])$([regex]::Escape($Config.runnerVersion))(?![\w.-])") {
-        throw "Expected VRunner $($Config.runnerVersion), got $($version.Trim())."
-    }
-    $env:VRUNNER_V8VERSION = $Config.platformVersion
-}
 
 function Get-Target([string] $Environment) {
     $target = $Config.targets.$Environment
