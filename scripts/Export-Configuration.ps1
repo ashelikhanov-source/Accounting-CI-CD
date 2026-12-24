@@ -22,12 +22,43 @@ if ((Get-Item -LiteralPath $cf).Length -eq 0) { throw 'App.cf is empty.' }
 
 $cfe = Join-Path $Package 'AppExtension.cfe'
 if (Test-Path -LiteralPath $cfe) { throw 'Use an empty package directory.' }
-Invoke-VRunner -Arguments @(
-    'repo', 'save-cf',
-    '--storage-name', $Config.extensionStorage,
-    '--storage-ver', $ExtensionRevision,
-    $cfe
-)
+
+$platformExe = "C:\Program Files\1cv8\$($Config.platformVersion)\bin\1cv8.exe"
+if (-not (Test-Path -LiteralPath $platformExe)) {
+    $platformExe = "C:\Program Files (x86)\1cv8\$($Config.platformVersion)\bin\1cv8.exe"
+}
+if (-not (Test-Path -LiteralPath $platformExe)) {
+    throw "1cv8.exe not found for platform $($Config.platformVersion)."
+}
+
+$tempIb = Join-Path ([System.IO.Path]::GetTempPath()) ("1c_ext_" + [guid]::NewGuid().ToString('N'))
+$logFile = "$tempIb.log"
+try {
+    & $platformExe CREATEINFOBASE "File=`"$tempIb`"" /DisableStartupDialogs /Out "$logFile" | Out-Null
+    if ($LASTEXITCODE -ne 0) { throw "Failed to create temp IB: $(Get-Content -Raw -LiteralPath $logFile -ErrorAction SilentlyContinue)" }
+
+    $designerArgs = @(
+        'DESIGNER',
+        '/F', $tempIb,
+        '/ConfigurationRepositoryF', $Config.extensionStorage,
+        '/ConfigurationRepositoryN', $env:VRUNNER_STORAGE_USER,
+        '/ConfigurationRepositoryP', $env:VRUNNER_STORAGE_PWD,
+        '/ConfigurationRepositoryDumpCfg', $cfe,
+        '-v', $ExtensionRevision,
+        '-Extension', $Config.extensionName,
+        '/DisableStartupDialogs',
+        '/Out', $logFile
+    )
+    & $platformExe @designerArgs | Out-Null
+    if ($LASTEXITCODE -ne 0) {
+        $logText = if (Test-Path -LiteralPath $logFile) { Get-Content -Raw -LiteralPath $logFile } else { '' }
+        throw "1cv8 failed to dump CFE (exit $LASTEXITCODE): $logText"
+    }
+} finally {
+    Remove-Item -LiteralPath $tempIb -Recurse -Force -ErrorAction SilentlyContinue
+    Remove-Item -LiteralPath $logFile -Force -ErrorAction SilentlyContinue
+}
+
 if ((Get-Item -LiteralPath $cfe).Length -le 0) { throw 'AppExtension.cfe is empty.' }
 
 @{
