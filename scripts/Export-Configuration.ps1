@@ -26,7 +26,6 @@ Invoke-VRunner -Arguments @(
     'repo', 'save-cf',
     '--storage-name', $Config.extensionStorage,
     '--storage-ver', $ExtensionRevision,
-    '--extension', $Config.extensionName,
     $cfe
 )
 if ((Get-Item -LiteralPath $cfe).Length -le 0) { throw 'AppExtension.cfe is empty.' }
