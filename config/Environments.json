@@ -1,0 +1,31 @@
+{
+  "runnerVersion": "3.0.2",
+  "platformVersion": "8.3.27.2074",
+  "storage": "tcp://MSK-S-00-1C04/accountingR198_15",
+  "extensionStorage": "tcp://MSK-S-00-1C04/accountingR198_15_ext",
+  "extensionName": "НТС_ОсновноеРасширение_КОРП",
+  "extensionExportDirectory": "d:\\dev_personal\\AShelikhanov\\Documents\\JenkinsData\\CORP",
+  "extensionSafeMode": true,
+  "extensionUnsafeActionProtection": true,
+  "vanessaEpf": "d:\\dev_personal\\AShelikhanov\\Documents\\vanessa-automation\\vanessa-automation.epf",
+  "ciRestore": {
+    "sqlServer": "MSK-S-00-1C04",
+    "procedureDatabase": "",
+    "database": "dev-accounting-release",
+    "backupDirectory": "\\\\10.1.11.62\\1C_Backup\\MSK-S-00-1C01\\Accounting\\FULL"
+  },
+  "deploymentServers": {
+    "PREPROD": "MSK-S-00-1C04",
+    "PROD": "msk-s-00-1c01"
+  },
+  "releaseBackup": {
+    "PREPROD": { "sqlServer": "MSK-S-00-1C04", "database": "dev-accounting-preprod", "backupDirectory": "E:\\" },
+    "PROD": { "sqlServer": "MSK-S-00-1C01", "database": "Accounting", "backupDirectory": "E:\\" }
+  },
+  "targets": {
+    "CI": "/Smsk-s-00-1c04\\dev-accounting-release",
+    "PREPROD": "/SMSK-S-00-1C04\\dev-accounting-preprod",
+    "PROD": "/SMSK-S-00-1C01\\Accounting"
+  }
+}
+
