@@ -8,18 +8,29 @@ param(
 Assert-Toolchain
 if ($Config.storage -match '\.example(?:/|$)') { throw 'Set the 1C storage address.' }
 if ($Config.extensionName -notmatch '^[\p{L}_][\p{L}\p{Nd}_]*$' -or
-    [string]::IsNullOrWhiteSpace($Config.extensionExportDirectory)) {
-    throw 'Set the exact extension name and the trusted CFE export directory.'
+    [string]::IsNullOrWhiteSpace($Config.extensionStorage) -or
+    $Config.extensionStorage -match '\.example(?:/|$)') {
+    throw 'Set the exact extension name and the 1C extension storage address.'
 }
-$extensionSource = Join-Path $Config.extensionExportDirectory "$($Config.extensionName)-r$ExtensionRevision.cfe"
-if ((Get-Item -LiteralPath $extensionSource).Length -le 0) { throw 'CFE export is empty.' }
+
 New-Item -ItemType Directory -Force -Path $Package | Out-Null
+
 $cf = Join-Path $Package 'App.cf'
 if (Test-Path -LiteralPath $cf) { throw 'Use an empty package directory.' }
 Invoke-VRunner -Arguments @('repo', 'save-cf', '--storage-name', $Config.storage, '--storage-ver', $Revision, $cf)
 if ((Get-Item -LiteralPath $cf).Length -eq 0) { throw 'App.cf is empty.' }
+
 $cfe = Join-Path $Package 'AppExtension.cfe'
-Copy-Item -LiteralPath $extensionSource -Destination $cfe
+if (Test-Path -LiteralPath $cfe) { throw 'Use an empty package directory.' }
+Invoke-VRunner -Arguments @(
+    'repo', 'save-cfe',
+    '--storage-name', $Config.extensionStorage,
+    '--storage-ver', $ExtensionRevision,
+    '--extension', $Config.extensionName,
+    $cfe
+)
+if ((Get-Item -LiteralPath $cfe).Length -le 0) { throw 'AppExtension.cfe is empty.' }
+
 @{
     revision = $Revision
     storage = $Config.storage
@@ -35,4 +46,3 @@ Copy-Item -LiteralPath $extensionSource -Destination $cfe
         sha256 = (Get-FileHash -LiteralPath $cfe -Algorithm SHA256).Hash
     }
 } | ConvertTo-Json | Set-Content -Encoding utf8 -LiteralPath (Join-Path $Package 'manifest.json')
-
