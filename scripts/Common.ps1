@@ -19,7 +19,7 @@ function Assert-Toolchain {
         $Config.platformVersion -notmatch '^8\.3\.\d+\.\d+$') {
         throw 'Pin VRunner 3 and the full 1C platform version in Environments.json.'
     }
-    $version = Invoke-VRunner -Arguments @('version') | Out-String
+    $version = Invoke-VRunner -Arguments @('--version') | Out-String
     if ($version -notmatch "(?<![\d.])$([regex]::Escape($Config.runnerVersion))(?![\w.-])") {
         throw "Expected VRunner $($Config.runnerVersion), got $($version.Trim())."
     }
