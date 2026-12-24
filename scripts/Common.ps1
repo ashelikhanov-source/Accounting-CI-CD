@@ -8,7 +8,7 @@ function Invoke-VRunner([string[]] $Arguments) {
     $PSNativeCommandUseErrorActionPreference = $false
     & vrunner @Arguments
     if ($LASTEXITCODE -ne 0) {
-        throw "VRunner failed: $($Arguments[0]) $($Arguments[1]), exit $LASTEXITCODE."
+        throw "VRunner failed: $($Arguments -join ' '), exit $LASTEXITCODE."
     }
 }
 
