@@ -6,10 +6,12 @@ $Package = Join-Path $Root 'out/package'
 
 function Invoke-VRunner([string[]] $Arguments) {
     $PSNativeCommandUseErrorActionPreference = $false
-    & vrunner @Arguments
+    $output = & vrunner @Arguments 2>&1
+    $output | ForEach-Object { Write-Host $_ }
     if ($LASTEXITCODE -ne 0) {
-        throw "VRunner failed: $($Arguments -join ' '), exit $LASTEXITCODE."
+        throw "VRunner failed: $($Arguments -join ' '), exit $LASTEXITCODE.`nOutput: $($output -join "`n")"
     }
+    return $output
 }
 
 function Assert-Toolchain {
