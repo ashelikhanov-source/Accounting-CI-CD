@@ -9,16 +9,12 @@
 - Целевая база CI `/Smsk-s-00-1c04\dev-accounting-release`. Восстановление из .bak заменяет содержимое этой базы. До пилота подтвердите, что она выделена под CI, и закройте сеансы.
 - В Credentials типа Username with password с ID `1c-storage-reader` укажите логин `jenkins` и новый пароль. Пароль, отправленный в чат, замените.
 
-## Как собирается пакет
-
-`REPO_REVISION` указывает версию основной конфигурации для `vrunner repo save-cf`. `EXTENSION_REVISION` указывает независимую версию расширения. Пока не подключена автоматическая выгрузка расширения, выгрузите выбранную ревизию из истории его хранилища в Конфигураторе. Подтвердите её в журнале выгрузки и поместите файл в доверенный каталог в виде `<ИмяРасширения>-r<EXTENSION_REVISION>.cfe`. Jenkins проверяет наличие файла и фиксирует его контрольную сумму. Номер версии входного CFE подтверждается при выгрузке, из имени файла Jenkins лишь сопоставляет его с параметром сборки. Пакет CI/CD содержит основной .cf и .cfe с отдельными контрольными суммами. Скрипт применяет .cf, затем .cfe. По умолчанию для расширения включены безопасный режим и защита от опасных действий. Согласуйте эти параметры перед прогоном.
-
 ## Что заполнить перед пилотом
 
-1. Имя расширения НТС_ОсновноеРасширение_КОРП, каталог CFE и путь к Vanessa Automation уже заданы. Проверьте, что интерактивная учётная запись CI-агента видит оба пути. Способ подготовки CI описан ниже.
+1. Имя расширения НТС_ОсновноеРасширение_КОРП, путь к Vanessa Automation уже заданы. Проверьте, что интерактивная учётная запись CI-агента видит EPF и оба зеркала по инструкции README.md. Способ подготовки CI описан ниже.
 2. Установите Windows-агент с интерактивной сессией, PowerShell 7, OneScript, VRunner и клиентом 1С. Настройте в Jenkins Credentials `1c-ci-admin` и `1c-ci-test-manager`. Убедитесь, что технический пользователь может подключаться к CI до и после восстановления, а внешние интеграции CI изолированы.
 3. Настройте TestClient в `config/VAParams.json` или в сценариях и положите реальные .feature в `features/` с тегами `@smoke` и `@regression`. Для проверки полноты набора можно заполнить `config/required-smoke.txt` и `config/required-regression.txt` именами кейсов из JUnit.
-4. Создайте `1c-ci` как Pipeline from SCM с Script Path `Jenkinsfile.ci`. Установите Pipeline, Git, Credentials Binding, JUnit, Lockable Resources и Copy Artifact. Зарегистрируйте ресурс `1c-dev-accounting-release`. Запустите сборку с конкретными `REPO_REVISION` и `EXTENSION_REVISION`.
+4. Создайте `1c-ci` как Pipeline from SCM с Script Path `Jenkinsfile.ci`. Установите Pipeline, Git, Credentials Binding, JUnit, Lockable Resources и Copy Artifact. Зарегистрируйте ресурс `1c-dev-accounting-release`. Запустите сборку с конкретными `BASE_SHA, UNTIL_SHA, TASKS` и `EXTENSION_BASE_SHA, EXTENSION_UNTIL_SHA`.
 
 ## Восстановление CI из MS SQL
 
@@ -44,5 +40,7 @@ PREPROD использует отдельную ИБ /SMSK-S-00-1C04\dev-account
 CD проверяет настройки до режима обслуживания, после входа в обслуживание создаёт полную COPY_ONLY-копию с CHECKSUM и выполняет RESTORE VERIFYONLY WITH CHECKSUM. При успехе путь выводится как Recovery point. При ошибке применение конфигурации блокируется. VERIFYONLY проверяет читаемость копии и контрольные суммы. Для проверки процедуры восстановления выполните пробное восстановление на отдельной базе.
 
 Справка MS SQL: https://learn.microsoft.com/sql/relational-databases/backup-restore/copy-only-backups-sql-server
+
+
 
 

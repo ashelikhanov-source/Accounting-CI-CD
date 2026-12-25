@@ -6,12 +6,10 @@ $Package = Join-Path $Root 'out/package'
 
 function Invoke-VRunner([string[]] $Arguments) {
     $PSNativeCommandUseErrorActionPreference = $false
-    $output = & vrunner @Arguments 2>&1
-    $output | ForEach-Object { Write-Host $_ }
+    & vrunner @Arguments
     if ($LASTEXITCODE -ne 0) {
-        throw "VRunner failed: $($Arguments -join ' '), exit $LASTEXITCODE.`nOutput: $($output -join "`n")"
+        throw "VRunner failed: $($Arguments[0]) $($Arguments[1]), exit $LASTEXITCODE."
     }
-    return $output
 }
 
 function Assert-Toolchain {
@@ -25,7 +23,6 @@ function Assert-Toolchain {
     }
     $env:VRUNNER_V8VERSION = $Config.platformVersion
 }
-
 
 function Get-Target([string] $Environment) {
     $target = $Config.targets.$Environment

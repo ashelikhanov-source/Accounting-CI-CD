@@ -4,7 +4,6 @@
   "storage": "tcp://MSK-S-00-1C04/accountingR198_15",
   "extensionStorage": "tcp://MSK-S-00-1C04/accountingR198_15_ext",
   "extensionName": "НТС_ОсновноеРасширение_КОРП",
-  "extensionExportDirectory": "d:\\dev_personal\\AShelikhanov\\Documents\\JenkinsData\\CORP",
   "extensionSafeMode": true,
   "extensionUnsafeActionProtection": true,
   "vanessaEpf": "d:\\dev_personal\\AShelikhanov\\Documents\\vanessa-automation\\vanessa-automation.epf",

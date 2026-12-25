@@ -7,8 +7,11 @@ pipeline {
         copyArtifactPermission('1c-cd')
     }
     parameters {
-        string(name: 'REPO_REVISION', defaultValue: '', description: '1C configuration storage revision')
-        string(name: 'EXTENSION_REVISION', defaultValue: '', description: 'Extension storage revision exported to CFE')
+        string(name: 'BASE_SHA', defaultValue: '', description: 'Full GitSync SHA of approved baseline')
+        string(name: 'UNTIL_SHA', defaultValue: '', description: 'Last GitSync SHA, empty for synchronized HEAD')
+        string(name: 'TASKS', defaultValue: '', description: '#12345, #56789')
+        string(name: 'EXTENSION_BASE_SHA', defaultValue: '', description: 'Approved extension baseline SHA')
+        string(name: 'EXTENSION_UNTIL_SHA', defaultValue: '', description: 'Extension upper bound or synchronized HEAD')
     }
     stages {
         stage('Checkout') {
@@ -24,12 +27,21 @@ pipeline {
                 }
             }
         }
-        stage('Export revision') {
+        stage('Sync XML and select tasks') {
             steps {
-                withCredentials([usernamePassword(credentialsId: '1c-storage-reader',
-                    usernameVariable: 'VRUNNER_STORAGE_USER', passwordVariable: 'VRUNNER_STORAGE_PWD')]) {
-                    pwsh encoding: 'UTF-8', script: './scripts/Export-Configuration.ps1 -Revision $env:REPO_REVISION -ExtensionRevision $env:EXTENSION_REVISION -GitCommit $env:GIT_COMMIT -BuildNumber $env:BUILD_NUMBER'
+                lock(resource: 'accounting-gitsync') {
+                    withCredentials([usernamePassword(credentialsId: '1c-storage-reader',
+                        usernameVariable: 'VRUNNER_STORAGE_USER', passwordVariable: 'VRUNNER_STORAGE_PWD')]) {
+                        pwsh encoding: 'UTF-8', script: './scripts/Sync-Storage.ps1'
+                    }
+                    pwsh encoding: 'UTF-8', script: './scripts/Select-Tasks.ps1 -Base $env:BASE_SHA -Until ([string]$env:UNTIL_SHA) -ExtensionBase $env:EXTENSION_BASE_SHA -ExtensionUntil ([string]$env:EXTENSION_UNTIL_SHA) -Tasks $env:TASKS'
                 }
+                archiveArtifacts artifacts: 'out/selection.json'
+            }
+        }
+        stage('Compile selected XML') {
+            steps {
+                pwsh encoding: 'UTF-8', script: './scripts/Export-Configuration.ps1 -GitCommit $env:GIT_COMMIT -BuildNumber $env:BUILD_NUMBER'
             }
         }
         stage('Restore, apply and test') {
@@ -66,4 +78,5 @@ pipeline {
         }
     }
 }
+
 
